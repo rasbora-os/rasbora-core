@@ -303,9 +303,9 @@ msgid "System"
 msgstr "Sistem"
 
 #: session/cutefish-wayland.desktop
-msgid "Cutefish (Wayland)"
-msgstr "Cutefish (Wayland)"
+msgid "Rasbora (Wayland)"
+msgstr "Rasbora (Wayland)"
 
 #: session/cutefish-wayland.desktop
-msgid "Cutefish desktop session"
-msgstr "Cutefish masaüstü oturumu"
+msgid "Rasbora desktop session"
+msgstr "Rasbora masaüstü oturumu"

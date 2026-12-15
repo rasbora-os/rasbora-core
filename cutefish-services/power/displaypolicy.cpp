@@ -605,6 +605,6 @@ void DisplayPolicy::updateLidSwitchInhibitor()
                 if (m_lidPresent && !m_lidSleeping)
                     m_lidSwitchInhibitor = *inhibitor;
             },
-            std::string("handle-lid-switch"), std::string("Cutefish"),
-            std::string("Cutefish manages lid power policy"), std::string("block"));
+            std::string("handle-lid-switch"), std::string("Rasbora"),
+            std::string("Rasbora manages lid power policy"), std::string("block"));
 }

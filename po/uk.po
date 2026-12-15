@@ -304,9 +304,9 @@ msgid "System"
 msgstr "Система"
 
 #: session/cutefish-wayland.desktop
-msgid "Cutefish (Wayland)"
-msgstr "Cutefish (Wayland)"
+msgid "Rasbora (Wayland)"
+msgstr "Rasbora (Wayland)"
 
 #: session/cutefish-wayland.desktop
-msgid "Cutefish desktop session"
-msgstr "Сеанс стільниці Cutefish"
+msgid "Rasbora desktop session"
+msgstr "Сеанс стільниці Rasbora"
