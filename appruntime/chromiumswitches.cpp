@@ -5,7 +5,9 @@
 
 #include "base/paths.h"
 
+#include <algorithm>
 #include <filesystem>
+#include <utility>
 
 namespace fs = std::filesystem;
 
@@ -38,14 +40,34 @@ bool isChromiumProgram(const std::string &program)
         || hasChromiumResources(fs::path("/usr/lib") / binary.filename());
 }
 
+// Whether the command already sets the switch, with or without a value.
+static bool hasSwitch(const std::vector<std::string> &command, const std::string &name)
+{
+    return std::any_of(command.begin() + 1, command.end(), [&name](const std::string &argument) {
+        return argument == name || argument.starts_with(name + '=');
+    });
+}
+
 std::vector<std::string> withChromiumSwitches(const std::vector<std::string> &command)
 {
     if (command.empty() || !isChromiumProgram(command.front()))
         return command;
 
-    // Above scale 1 Chromium positions glyphs at fractions of a pixel and turns hinting off,
-    // which leaves text soft at fractional scales; this keeps fontconfig's hinting.
+    const std::vector<std::pair<std::string, std::string>> switches = {
+            // Above scale 1 Chromium positions glyphs at fractions of a pixel and turns hinting
+            // off, which leaves text soft at fractional scales; this keeps fontconfig's hinting.
+            {"--disable-font-subpixel-positioning", ""},
+            // Chromium picks its password store by desktop name and keeps secrets unencrypted
+            // on one it does not know, such as Cutefish; Electron then cannot store any.
+            {"--password-store", "gnome-libsecret"},
+    };
+
     std::vector<std::string> result = command;
-    result.insert(result.begin() + 1, "--disable-font-subpixel-positioning");
+    auto position = result.begin() + 1;
+    for (const auto &[name, value] : switches) {
+        if (hasSwitch(command, name))
+            continue;
+        position = result.insert(position, value.empty() ? name : name + '=' + value) + 1;
+    }
     return result;
 }

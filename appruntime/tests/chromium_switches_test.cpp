@@ -47,7 +47,18 @@ TEST_F(ChromiumSwitchesTest, switchFollowsTheProgram)
 {
     const std::string app = path("electron-app/app");
     EXPECT_EQ(withChromiumSwitches({app, "claude://new"}),
-              (Command {app, "--disable-font-subpixel-positioning", "claude://new"}));
+              (Command {app, "--disable-font-subpixel-positioning", "--password-store=gnome-libsecret",
+                        "claude://new"}));
+}
+
+TEST_F(ChromiumSwitchesTest, switchesTheCommandSetsAreKept)
+{
+    const std::string app = path("electron-app/app");
+    EXPECT_EQ(withChromiumSwitches({app, "--password-store=kwallet6", "claude://new"}),
+              (Command {app, "--disable-font-subpixel-positioning", "--password-store=kwallet6",
+                        "claude://new"}));
+    EXPECT_EQ(withChromiumSwitches({app, "--disable-font-subpixel-positioning", "--password-store=basic"}),
+              (Command {app, "--disable-font-subpixel-positioning", "--password-store=basic"}));
 }
 
 TEST_F(ChromiumSwitchesTest, symlinkResolvesToTheResources)
