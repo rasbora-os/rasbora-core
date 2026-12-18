@@ -42,7 +42,7 @@ Application::Application()
 {
     m_idle = std::make_unique<WaylandIdle>();
     m_themeManager = std::make_unique<ThemeManager>(m_settings, m_session, m_system);
-    m_brightnessManager = std::make_unique<BrightnessManager>(m_session, m_system);
+    m_brightnessManager = std::make_unique<BrightnessManager>(m_session, m_system, &m_settings);
     m_powerSupply = std::make_unique<PowerSupply>(m_system, m_session, m_settings);
     m_batteryWarning = std::make_unique<BatteryWarning>(m_system, m_session);
     m_language = std::make_unique<Language>(

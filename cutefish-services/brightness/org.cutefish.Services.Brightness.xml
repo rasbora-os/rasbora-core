@@ -21,6 +21,14 @@
     <property name="brightness" type="i" access="read"/>
     <property name="brightnessEnabled" type="b" access="read"/>
 
+    <!-- Follows the ambient light sensor; available only with one that reports lux. -->
+    <method name="setAutomatic">
+        <arg name="enabled" type="b" direction="in"/>
+    </method>
+    <property name="automatic" type="b" access="read"/>
+    <property name="automaticAvailable" type="b" access="read"/>
+    <signal name="automaticChanged"></signal>
+
     <signal name="brightnessChanged"></signal>
     <signal name="displaysChanged"></signal>
     <signal name="displayBrightnessChanged">

@@ -240,6 +240,8 @@ void DisplayPolicy::idleFor(int seconds)
 
 void DisplayPolicy::fade(int divisor)
 {
+    if (m_brightness)
+        m_brightness->setHeld(true);
     if (m_savedBrightness < 0)
         m_savedBrightness = screenBrightness();
 
@@ -415,6 +417,8 @@ void DisplayPolicy::turnDisplayOff()
     if (m_displayOff)
         return;
 
+    if (m_brightness)
+        m_brightness->setHeld(true);
     m_displayPoweredOff = setDisplayPower(false);
     if (!m_displayPoweredOff) {
         if (m_savedBrightness < 0)
@@ -433,6 +437,8 @@ void DisplayPolicy::restoreDisplay()
 
     if (m_savedBrightness > 0)
         setScreenBrightness(m_savedBrightness, BrightnessManager::DefaultFade);
+    if (m_brightness)
+        m_brightness->setHeld(false);
 
     m_savedBrightness = -1;
     m_displayOff = false;

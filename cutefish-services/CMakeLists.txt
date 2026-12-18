@@ -40,10 +40,14 @@ add_executable(${TARGET}
     battery/powersupply.cpp
     battery/powersupply.h
     battery/upower.h
+    brightness/autobrightness.cpp
+    brightness/autobrightness.h
     brightness/brightnessmanager.cpp
     brightness/brightnessmanager.h
     brightness/ddcworker.cpp
     brightness/ddcworker.h
+    brightness/lightsensor.cpp
+    brightness/lightsensor.h
     bundlerunner/bundlerunner.cpp
     bundlerunner/bundlerunner.h
     bundlerunner/installdialog.cpp

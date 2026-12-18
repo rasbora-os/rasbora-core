@@ -1,7 +1,9 @@
 #ifndef BRIGHTNESSMANAGER_H
 #define BRIGHTNESSMANAGER_H
 
+#include "autobrightness.h"
 #include "ddcworker.h"
+#include "lightsensor.h"
 
 #include <chrono>
 #include <cstdint>
@@ -19,8 +21,10 @@ public:
     // How long a backlight takes to reach a new value.
     static constexpr std::chrono::milliseconds DefaultFade{250};
 
+    // Without `settings` the brightness is never set automatically.
     explicit BrightnessManager(cutefish::base::dbus::Connection *session,
-                               cutefish::base::dbus::Connection *system);
+                               cutefish::base::dbus::Connection *system,
+                               cutefish::base::Settings *settings = nullptr);
     ~BrightnessManager();
 
     BrightnessManager(const BrightnessManager &) = delete;
@@ -40,6 +44,11 @@ public:
     int displayBrightness(const std::string &display) const;
     void setDisplayBrightness(const std::string &display, int value,
                               std::chrono::milliseconds fade = DefaultFade);
+
+    // Null without settings.
+    AutoBrightness *automatic() const { return m_automatic.get(); }
+    // While the display policy has dimmed the display or turned it off.
+    void setHeld(bool held);
 
 private:
     enum class Kind {
@@ -101,6 +110,9 @@ private:
     DdcWorker m_ddcWorker;
     uint64_t m_generation = 0;
     std::vector<Display> m_displays;
+    std::unique_ptr<AutoBrightness> m_automatic;
+    std::unique_ptr<LightSensor> m_lightSensor;
+    std::vector<cutefish::base::Subscription> m_subscriptions;
 };
 
 #endif

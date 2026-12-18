@@ -12,8 +12,10 @@ add_subdirectory(${SERVICE_DIR}/idle ${CMAKE_CURRENT_BINARY_DIR}/idle)
 add_subdirectory(${SERVICE_DIR}/../common ${CMAKE_CURRENT_BINARY_DIR}/common)
 add_executable(power_policy_test power_policy_test.cpp
     ${SERVICE_DIR}/log.cpp
+    ${SERVICE_DIR}/brightness/autobrightness.cpp
     ${SERVICE_DIR}/brightness/brightnessmanager.cpp
     ${SERVICE_DIR}/brightness/ddcworker.cpp
+    ${SERVICE_DIR}/brightness/lightsensor.cpp
     ${SERVICE_DIR}/power/displaypolicy.cpp)
 target_include_directories(power_policy_test PRIVATE ${SERVICE_DIR} ${SERVICE_DIR}/power
     ${CMAKE_CURRENT_SOURCE_DIR}/..)

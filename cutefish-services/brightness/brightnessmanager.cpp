@@ -124,7 +124,7 @@ static bool contains(const std::vector<std::string> &list, const std::string &va
     return std::find(list.begin(), list.end(), value) != list.end();
 }
 
-BrightnessManager::BrightnessManager(dbus::Connection *session, dbus::Connection *system)
+BrightnessManager::BrightnessManager(dbus::Connection *session, dbus::Connection *system, Settings *settings)
     : m_session(session)
     , m_system(system)
     , m_ddcWorker([this](uint64_t generation, const std::vector<DdcDisplay> &displays) {
@@ -159,6 +159,27 @@ BrightnessManager::BrightnessManager(dbus::Connection *session, dbus::Connection
     }
 
     rescan();
+
+    if (settings) {
+        m_automatic = std::make_unique<AutoBrightness>(
+                *settings, AutoBrightness::Output{
+                                   [this] { return brightness(); },
+                                   [this](int percent, std::chrono::milliseconds fade) { setValue(percent, fade); },
+                           });
+        m_lightSensor = std::make_unique<LightSensor>(system);
+        m_subscriptions.push_back(m_lightSensor->availableChanged.connect([this](bool available) {
+            m_automatic->setAvailable(available);
+        }));
+        m_subscriptions.push_back(m_lightSensor->luxChanged.connect([this](double lux) {
+            m_automatic->setLight(lux);
+        }));
+        m_subscriptions.push_back(m_automatic->changed.connect([this] {
+            m_lightSensor->setClaimed(m_automatic->enabled());
+            if (m_object)
+                m_object->emitSignal("automaticChanged");
+        }));
+        m_lightSensor->setClaimed(m_automatic->enabled());
+    }
 }
 
 BrightnessManager::~BrightnessManager()
@@ -176,19 +197,34 @@ bool BrightnessManager::publish()
     m_object = std::make_unique<dbus::Object>(m_session, "/org/cutefish/Services/Brightness",
                                               "org.cutefish.Services.Brightness");
     dbus::Object &object = *m_object;
-    object.addMethod("setValue", [this](int32_t value) { setValue(value); }, {{"value"}, {}});
+    object.addMethod("setValue", [this](int32_t value) {
+        setValue(value);
+        if (m_automatic)
+            m_automatic->userChanged(value);
+    }, {{"value"}, {}});
     object.addMethod("displays", [this] { return displays(); });
     object.addMethod("displayBrightness",
                      [this](const std::string &display) { return int32_t(displayBrightness(display)); },
                      {{"display"}, {"value"}});
     object.addMethod("setDisplayBrightness",
-                     [this](const std::string &display, int32_t value) { setDisplayBrightness(display, value); },
+                     [this](const std::string &display, int32_t value) {
+                         setDisplayBrightness(display, value);
+                         if (m_automatic && !m_displays.empty() && m_displays.front().connector == display)
+                             m_automatic->userChanged(value);
+                     },
                      {{"display", "value"}, {}});
+    object.addMethod("setAutomatic", [this](bool enabled) {
+        if (m_automatic)
+            m_automatic->setEnabled(enabled);
+    }, {{"enabled"}, {}});
+    object.addProperty("automatic", [this] { return m_automatic && m_automatic->enabled(); });
+    object.addProperty("automaticAvailable", [this] { return m_automatic && m_automatic->available(); });
     object.addProperty("maxBrightness", [this] { return int32_t(maxBrightness()); });
     object.addProperty("brightness", [this] { return int32_t(brightness()); });
     object.addProperty("brightnessEnabled", [this] { return brightnessEnabled(); });
     object.addSignal("brightnessChanged", "");
     object.addSignal("displaysChanged", "");
+    object.addSignal("automaticChanged", "");
     object.addSignal("displayBrightnessChanged", "si", {"display", "value"});
     return object.publish();
 }
@@ -212,6 +248,12 @@ void BrightnessManager::setValue(int value, std::chrono::milliseconds fade)
 {
     if (!m_displays.empty())
         setDisplayBrightness(m_displays.front().connector, value, fade);
+}
+
+void BrightnessManager::setHeld(bool held)
+{
+    if (m_automatic)
+        m_automatic->setPaused(held);
 }
 
 std::vector<std::string> BrightnessManager::displays() const
