@@ -4,24 +4,43 @@
 #ifndef AUTOBRIGHTNESS_H
 #define AUTOBRIGHTNESS_H
 
+#include <array>
 #include <chrono>
+#include <cstddef>
 #include <functional>
 #include <optional>
 
 #include "base/settings.h"
 #include "base/signal.h"
 
-// Sets the screen's brightness from the light around it, as macOS does. A
-// change the user makes while it runs moves the whole curve by as much, and
-// that stays for the next readings.
+// Sets the screen's brightness from the light around it. A change the user
+// makes while it runs moves every level by as much, and that stays for the
+// next readings.
 class AutoBrightness
 {
 public:
-    // In percent of the panel's range.
-    static constexpr int kMinimum = 5;
-    // Direct sunlight; anything brighter is full brightness.
-    static constexpr double kBrightestLux = 10000;
-    // Smaller changes are the sensor's noise.
+    struct Bucket
+    {
+        double minimumLux;
+        double maximumLux;
+        int percent;
+    };
+
+    // Windows 11's default ambient light response. Neighbouring buckets
+    // overlap, and the brightness moves only once the light leaves the
+    // current bucket's range. The last two boost past 100% where a panel can.
+    static constexpr std::array<Bucket, 9> kBuckets {{
+            {0, 10, 10},
+            {5, 50, 25},
+            {15, 100, 40},
+            {60, 300, 55},
+            {150, 400, 70},
+            {250, 650, 85},
+            {350, 2000, 100},
+            {1000, 7000, 115},
+            {5000, 10000, 130},
+    }};
+    // Smaller differences are the panel's rounding.
     static constexpr int kStep = 3;
     static constexpr int kMaximumOffset = 50;
     static constexpr std::chrono::milliseconds kFade{1500};
@@ -35,7 +54,12 @@ public:
 
     AutoBrightness(cutefish::base::Settings &settings, Output output);
 
-    // The brightness for an amount of light, before the user's offset.
+    // The bucket for an amount of light: `current` while the light is still
+    // in its range, otherwise the nearest one that holds it. With no current
+    // bucket, the lowest that holds it.
+    static size_t bucket(double lux, std::optional<size_t> current = std::nullopt);
+    // The brightness for an amount of light with no bucket yet, before the
+    // user's offset.
     static int curve(double lux);
 
     // Whether the user wants it; it only runs while a sensor is there too.
@@ -56,6 +80,7 @@ public:
     cutefish::base::Signal<> changed;
 
 private:
+    static int level(size_t bucket);
     void apply();
 
     cutefish::base::Settings &m_settings;
@@ -63,7 +88,7 @@ private:
     bool m_enabled = true;
     bool m_available = false;
     bool m_paused = false;
-    std::optional<double> m_lux;
+    std::optional<size_t> m_bucket;
     int m_offset = 0;
 };
 

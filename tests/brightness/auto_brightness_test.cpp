@@ -39,20 +39,43 @@ struct AutoBrightnessTest : ::testing::Test
 
 } // namespace
 
-TEST(AutoBrightnessCurve, RisesWithTheLightFromTheMinimumToFull)
+TEST(AutoBrightnessCurve, FollowsTheWindowsBucketsUpToFull)
 {
-    EXPECT_EQ(AutoBrightness::curve(0), AutoBrightness::kMinimum);
-    EXPECT_EQ(AutoBrightness::curve(-3), AutoBrightness::kMinimum);
-    EXPECT_EQ(AutoBrightness::curve(AutoBrightness::kBrightestLux), 100);
-    EXPECT_EQ(AutoBrightness::curve(100000), 100);
-    int previous = 0;
-    for (double lux : {1.0, 10.0, 50.0, 300.0, 1000.0, 5000.0}) {
-        const int value = AutoBrightness::curve(lux);
-        EXPECT_GT(value, previous) << lux;
-        previous = value;
-    }
+    EXPECT_EQ(AutoBrightness::curve(-3), 10);
+    EXPECT_EQ(AutoBrightness::curve(0), 10);
+    EXPECT_EQ(AutoBrightness::curve(30), 25);
+    EXPECT_EQ(AutoBrightness::curve(80), 40);
     // An office.
-    EXPECT_NEAR(AutoBrightness::curve(300), 64, 3);
+    EXPECT_EQ(AutoBrightness::curve(300), 55);
+    EXPECT_EQ(AutoBrightness::curve(500), 85);
+    EXPECT_EQ(AutoBrightness::curve(1000), 100);
+    // Brighter buckets boost past what a panel's range can show.
+    EXPECT_EQ(AutoBrightness::curve(8000), 100);
+    EXPECT_EQ(AutoBrightness::curve(100000), 100);
+}
+
+TEST(AutoBrightnessCurve, StaysInABucketUntilTheLightLeavesItsRange)
+{
+    const size_t office = AutoBrightness::bucket(200);
+    EXPECT_EQ(AutoBrightness::kBuckets[office].percent, 55);
+
+    EXPECT_EQ(AutoBrightness::bucket(80, office), office);
+    EXPECT_EQ(AutoBrightness::bucket(300, office), office);
+
+    const size_t brighter = AutoBrightness::bucket(320, office);
+    EXPECT_EQ(brighter, office + 1);
+    EXPECT_EQ(AutoBrightness::bucket(200, brighter), brighter);
+    EXPECT_EQ(AutoBrightness::bucket(140, brighter), office);
+}
+
+TEST(AutoBrightnessCurve, AJumpCrossesEveryBucketOnTheWay)
+{
+    const size_t dark = AutoBrightness::bucket(0);
+    EXPECT_EQ(dark, 0u);
+    const size_t sun = AutoBrightness::bucket(9000, dark);
+    EXPECT_EQ(sun, AutoBrightness::kBuckets.size() - 1);
+    EXPECT_EQ(AutoBrightness::bucket(20000, sun), sun);
+    EXPECT_EQ(AutoBrightness::bucket(2, sun), dark);
 }
 
 TEST_F(AutoBrightnessTest, FollowsTheLightOnlyWithASensor)
@@ -71,7 +94,7 @@ TEST_F(AutoBrightnessTest, FollowsTheLightOnlyWithASensor)
     EXPECT_EQ(brightness, AutoBrightness::curve(1000));
 
     automatic.setLight(0);
-    EXPECT_EQ(brightness, AutoBrightness::kMinimum);
+    EXPECT_EQ(brightness, AutoBrightness::curve(0));
 }
 
 TEST_F(AutoBrightnessTest, IgnoresTheSensorsNoise)
@@ -79,10 +102,10 @@ TEST_F(AutoBrightnessTest, IgnoresTheSensorsNoise)
     Settings settings(file);
     AutoBrightness automatic(settings, output());
     automatic.setAvailable(true);
-    automatic.setLight(300);
+    automatic.setLight(200);
     const size_t count = writes.size();
-    automatic.setLight(310);
     automatic.setLight(290);
+    automatic.setLight(70);
     EXPECT_EQ(writes.size(), count);
 }
 
@@ -96,8 +119,8 @@ TEST_F(AutoBrightnessTest, TheUsersChangeMovesTheCurveAndIsKept)
         automatic.userChanged(AutoBrightness::curve(300) + 20);
         EXPECT_EQ(automatic.offset(), 20);
 
-        automatic.setLight(10);
-        EXPECT_EQ(brightness, AutoBrightness::curve(10) + 20);
+        automatic.setLight(2);
+        EXPECT_EQ(brightness, AutoBrightness::curve(2) + 20);
     }
     Settings settings(file);
     AutoBrightness restored(settings, output());
@@ -109,7 +132,7 @@ TEST_F(AutoBrightnessTest, TheOffsetIsBounded)
     Settings settings(file);
     AutoBrightness automatic(settings, output());
     automatic.setAvailable(true);
-    automatic.setLight(AutoBrightness::kBrightestLux);
+    automatic.setLight(10000);
     automatic.userChanged(1);
     EXPECT_EQ(automatic.offset(), -AutoBrightness::kMaximumOffset);
 }

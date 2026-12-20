@@ -21,13 +21,35 @@ AutoBrightness::AutoBrightness(Settings &settings, Output output)
     m_offset = int(std::clamp<int64_t>(m_settings.intValue(kOffsetKey, 0), -kMaximumOffset, kMaximumOffset));
 }
 
+size_t AutoBrightness::bucket(double lux, std::optional<size_t> current)
+{
+    if (!std::isfinite(lux) || lux < 0)
+        lux = 0;
+
+    if (!current || *current >= kBuckets.size()) {
+        for (size_t i = 0; i < kBuckets.size(); ++i) {
+            if (lux <= kBuckets[i].maximumLux)
+                return i;
+        }
+        return kBuckets.size() - 1;
+    }
+
+    size_t index = *current;
+    while (index + 1 < kBuckets.size() && lux > kBuckets[index].maximumLux)
+        ++index;
+    while (index > 0 && lux < kBuckets[index].minimumLux)
+        --index;
+    return index;
+}
+
+int AutoBrightness::level(size_t bucket)
+{
+    return std::min(kBuckets[bucket].percent, 100);
+}
+
 int AutoBrightness::curve(double lux)
 {
-    if (!std::isfinite(lux) || lux <= 0)
-        return kMinimum;
-    // Eyes follow the logarithm of the light.
-    const double level = std::log10(1 + lux) / std::log10(1 + kBrightestLux);
-    return int(std::lround(kMinimum + (100 - kMinimum) * std::clamp(level, 0.0, 1.0)));
+    return level(bucket(lux));
 }
 
 void AutoBrightness::setEnabled(bool enabled)
@@ -47,7 +69,7 @@ void AutoBrightness::setAvailable(bool available)
         return;
     m_available = available;
     if (!available)
-        m_lux.reset();
+        m_bucket.reset();
     changed();
     apply();
 }
@@ -56,15 +78,15 @@ void AutoBrightness::setLight(double lux)
 {
     if (!std::isfinite(lux) || lux < 0)
         return;
-    m_lux = lux;
+    m_bucket = bucket(lux, m_bucket);
     apply();
 }
 
 void AutoBrightness::userChanged(int percent)
 {
-    if (!active() || m_paused || !m_lux)
+    if (!active() || m_paused || !m_bucket)
         return;
-    const int offset = std::clamp(percent - curve(*m_lux), -kMaximumOffset, kMaximumOffset);
+    const int offset = std::clamp(percent - level(*m_bucket), -kMaximumOffset, kMaximumOffset);
     if (offset == m_offset)
         return;
     m_offset = offset;
@@ -81,12 +103,12 @@ void AutoBrightness::setPaused(bool paused)
 
 void AutoBrightness::apply()
 {
-    if (!active() || m_paused || !m_lux || !m_output.brightness || !m_output.setBrightness)
+    if (!active() || m_paused || !m_bucket || !m_output.brightness || !m_output.setBrightness)
         return;
     const int current = m_output.brightness();
     if (current < 0)
         return;
-    const int target = std::clamp(curve(*m_lux) + m_offset, 1, 100);
+    const int target = std::clamp(level(*m_bucket) + m_offset, 1, 100);
     if (std::abs(target - current) < kStep)
         return;
     m_output.setBrightness(target, kFade);
